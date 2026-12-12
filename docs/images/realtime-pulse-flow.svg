@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-label="Real-Time Event Flow: How Live Updates Reach Every Viewer">
+  <rect width="1200" height="390" rx="16" fill="#0d1320" stroke="#253351" stroke-width="2"/>
+
+  <text x="48" y="50" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="800" fill="#f8fafc">What Happens in Real Time (Step-by-Step)</text>
+  <text x="48" y="78" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#94a3b8">No manual page reloads needed — every connected user sees changes the moment they occur</text>
+
+  <!-- Step 1 -->
+  <g transform="translate(48, 112)">
+    <rect width="246" height="226" rx="12" fill="#131c31" stroke="#38bdf8" stroke-opacity="0.7"/>
+    <circle cx="34" cy="34" r="14" fill="#38bdf8"/>
+    <text x="34" y="39" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" fill="#0b101b">1</text>
+    <text x="58" y="39" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">You Take Action</text>
+    <text x="20" y="78" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">Click "Probe", register a</text>
+    <text x="20" y="98" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">service, or trigger/resolve</text>
+    <text x="20" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">an incident in the UI.</text>
+    <rect x="20" y="150" width="206" height="56" rx="8" fill="#0d1424"/>
+    <text x="32" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#7dd3fc">Or wait 5 seconds:</text>
+    <text x="32" y="193" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8">Auto-heartbeat probes run!</text>
+  </g>
+
+  <path d="M304 225 H334" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="334,218 346,225 334,232" fill="#64748b"/>
+
+  <!-- Step 2 -->
+  <g transform="translate(350, 112)">
+    <rect width="246" height="226" rx="12" fill="#131c31" stroke="#22c55e" stroke-opacity="0.7"/>
+    <circle cx="34" cy="34" r="14" fill="#22c55e"/>
+    <text x="34" y="39" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" fill="#0b101b">2</text>
+    <text x="58" y="39" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Backend Validates</text>
+    <text x="20" y="78" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">Nginx forwards the request</text>
+    <text x="20" y="98" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">to Node.js, which checks</text>
+    <text x="20" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">rules and rate limits.</text>
+    <rect x="20" y="150" width="206" height="56" rx="8" fill="#0d1424"/>
+    <text x="32" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#86efac">Guardrails enforced:</text>
+    <text x="32" y="193" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8">64KB max body, strict types</text>
+  </g>
+
+  <path d="M606 225 H636" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="636,218 648,225 636,232" fill="#64748b"/>
+
+  <!-- Step 3 -->
+  <g transform="translate(652, 112)">
+    <rect width="246" height="226" rx="12" fill="#131c31" stroke="#f59e0b" stroke-opacity="0.7"/>
+    <circle cx="34" cy="34" r="14" fill="#f59e0b"/>
+    <text x="34" y="39" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" fill="#0b101b">3</text>
+    <text x="58" y="39" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Database Saves</text>
+    <text x="20" y="78" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">PostgreSQL records the</text>
+    <text x="20" y="98" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">new service, latency check,</text>
+    <text x="20" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">or incident safely on disk.</text>
+    <rect x="20" y="150" width="206" height="56" rx="8" fill="#0d1424"/>
+    <text x="32" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#fcd34d">Persistent Volume:</text>
+    <text x="32" y="193" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8">Data survives restarts</text>
+  </g>
+
+  <path d="M908 225 H938" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="938,218 950,225 938,232" fill="#64748b"/>
+
+  <!-- Step 4 -->
+  <g transform="translate(954, 112)">
+    <rect width="198" height="226" rx="12" fill="#131c31" stroke="#a855f7" stroke-opacity="0.8"/>
+    <circle cx="34" cy="34" r="14" fill="#a855f7"/>
+    <text x="34" y="39" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" fill="#ffffff">4</text>
+    <text x="58" y="39" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">All Tabs Sync</text>
+    <text x="20" y="78" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">Node.js pushes an</text>
+    <text x="20" y="98" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">SSE event through</text>
+    <text x="20" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" fill="#cbd5e1">Nginx to every screen.</text>
+    <rect x="20" y="150" width="158" height="56" rx="8" fill="#0d1424"/>
+    <text x="30" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#d8b4fe">Instant UI Update:</text>
+    <text x="30" y="193" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8">Zero page refresh</text>
+  </g>
+</svg>

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-label="PulseOps: Real-Time 3-Tier Service Health and Incident Monitor">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b101b"/>
+      <stop offset="55%" stop-color="#111a2e"/>
+      <stop offset="100%" stop-color="#0b1324"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="420" rx="18" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="418" rx="17" fill="none" stroke="#253351" stroke-width="2"/>
+
+  <!-- Subtle grid -->
+  <g stroke="#1b2640" stroke-width="1" opacity="0.55">
+    <line x1="0" y1="84" x2="1200" y2="84"/>
+    <line x1="0" y1="168" x2="1200" y2="168"/>
+    <line x1="0" y1="252" x2="1200" y2="252"/>
+    <line x1="0" y1="336" x2="1200" y2="336"/>
+    <line x1="240" y1="0" x2="240" y2="420"/>
+    <line x1="480" y1="0" x2="480" y2="420"/>
+    <line x1="720" y1="0" x2="720" y2="420"/>
+    <line x1="960" y1="0" x2="960" y2="420"/>
+  </g>
+
+  <!-- Live status pill -->
+  <rect x="64" y="48" width="218" height="34" rx="17" fill="#0f2922" stroke="#22c55e" stroke-opacity="0.6"/>
+  <circle cx="86" cy="65" r="6" fill="#22c55e"/>
+  <text x="102" y="70" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="1" fill="#86efac">LIVE 3-TIER MONITORING</text>
+
+  <!-- Title & Plain-English Subtitle -->
+  <text x="64" y="142" font-family="Segoe UI, Arial, sans-serif" font-size="52" font-weight="800" fill="#f8fafc">PulseOps</text>
+  <text x="64" y="182" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="600" fill="#38bdf8">See whether your apps are healthy — the instant anything changes.</text>
+  <text x="64" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#94a3b8">A simple, secure 3-layer DevOps control room built so both engineers and non-technical teams can</text>
+  <text x="64" y="242" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#94a3b8">watch live service speed, spot slowdowns early, and resolve incidents without refreshing the page.</text>
+
+  <!-- 3 Value Pills at bottom -->
+  <g transform="translate(64, 286)">
+    <rect width="335" height="84" rx="12" fill="#121c30" stroke="#28395b"/>
+    <text x="20" y="32" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#38bdf8">1. FRONT DOOR (TIER 1)</text>
+    <text x="20" y="56" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#f1f5f9">Nginx Web Screen &amp; Guard</text>
+    <text x="20" y="73" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8">Shows live UI &amp; blocks unsafe browser access</text>
+  </g>
+
+  <g transform="translate(432, 286)">
+    <rect width="335" height="84" rx="12" fill="#121c30" stroke="#28395b"/>
+    <text x="20" y="32" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#22c55e">2. BRAIN &amp; LIVE FEED (TIER 2)</text>
+    <text x="20" y="56" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#f1f5f9">Node.js API &amp; Real-Time Stream</text>
+    <text x="20" y="73" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8">Checks health every 5s &amp; pushes live updates</text>
+  </g>
+
+  <g transform="translate(800, 286)">
+    <rect width="336" height="84" rx="12" fill="#121c30" stroke="#28395b"/>
+    <text x="20" y="32" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#f59e0b">3. LOCKED VAULT (TIER 3)</text>
+    <text x="20" y="56" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#f1f5f9">PostgreSQL Private Database</text>
+    <text x="20" y="73" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#94a3b8">Hidden on an internal-only private network</text>
+  </g>
+
+  <!-- Right-side pulse waveform decorative graphic -->
+  <path d="M845 128 H910 L930 90 L954 166 L980 74 L1008 176 L1032 114 L1052 128 H1136"
+        fill="none" stroke="url(#accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="1136" cy="128" r="6" fill="#22c55e"/>
+</svg>
