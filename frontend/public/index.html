@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PulseOps — 3-Tier Real-Time DevOps Monitor</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="pulse-dot" id="sse-dot" aria-hidden="true"></span>
+        <div>
+          <h1>PulseOps</h1>
+          <p class="subtitle">3-Tier Real-Time Health &amp; Incident Monitor</p>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span class="pill" id="sse-status">CONNECTING...</span>
+        <span class="pill pill-muted" id="engine-badge">ENGINE: --</span>
+        <span class="pill pill-muted" id="last-sync">SYNC: --:--:--</span>
+        <button class="btn btn-ghost" id="theme-toggle" type="button">Light Mode</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="tier-strip" aria-label="3-Tier Architecture Health">
+        <article class="tier-card">
+          <span class="tier-label">TIER 1 · PRESENTATION</span>
+          <strong>Nginx Reverse Proxy</strong>
+          <span class="tier-meta" id="tier1-status">Edge active · Security headers enforced</span>
+        </article>
+        <div class="tier-arrow" aria-hidden="true">→</div>
+        <article class="tier-card">
+          <span class="tier-label">TIER 2 · APPLICATION</span>
+          <strong>Node.js API &amp; SSE Broker</strong>
+          <span class="tier-meta" id="tier2-status">Waiting for stream...</span>
+        </article>
+        <div class="tier-arrow" aria-hidden="true">→</div>
+        <article class="tier-card">
+          <span class="tier-label">TIER 3 · DATA</span>
+          <strong>PostgreSQL (Internal Net)</strong>
+          <span class="tier-meta" id="tier3-status">Checking readiness...</span>
+        </article>
+      </section>
+
+      <section class="kpi-grid" aria-label="System Metrics">
+        <article class="kpi-card">
+          <span class="kpi-label">Monitored Services</span>
+          <strong class="kpi-value" id="kpi-total">0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Healthy / Degraded / Down</span>
+          <strong class="kpi-value" id="kpi-health">0 / 0 / 0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Average Latency</span>
+          <strong class="kpi-value" id="kpi-latency">0 ms</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Overall Uptime</span>
+          <strong class="kpi-value" id="kpi-uptime">100%</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Open Incidents</span>
+          <strong class="kpi-value" id="kpi-incidents">0</strong>
+        </article>
+      </section>
+
+      <section class="workspace-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Live Service Matrix</h2>
+              <p class="panel-subtitle">Real-time probes streamed via Server-Sent Events</p>
+            </div>
+            <div class="filter-bar" role="group" aria-label="Filter by tier">
+              <button class="chip active" data-tier="all" type="button">All</button>
+              <button class="chip" data-tier="presentation" type="button">Presentation</button>
+              <button class="chip" data-tier="application" type="button">Application</button>
+              <button class="chip" data-tier="data" type="button">Data</button>
+              <button class="chip" data-tier="edge" type="button">Edge</button>
+            </div>
+          </div>
+
+          <form class="inline-form" id="service-form">
+            <input type="text" name="name" placeholder="Service name (e.g. auth-api)" required maxlength="79" />
+            <select name="tier" aria-label="Service tier">
+              <option value="application">Application</option>
+              <option value="presentation">Presentation</option>
+              <option value="data">Data</option>
+              <option value="edge">Edge</option>
+            </select>
+            <input type="text" name="endpoint" placeholder="https://auth.internal/healthz" required maxlength="255" />
+            <input type="number" name="target_latency_ms" value="120" min="10" max="10000" title="Target Latency (ms)" />
+            <button class="btn btn-primary" type="submit">Register Service</button>
+          </form>
+          <p class="form-feedback" id="service-feedback" role="status"></p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Tier</th>
+                  <th>Status</th>
+                  <th>Latency / SLO</th>
+                  <th>Uptime</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="services-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="side-stack">
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Incident Response</h2>
+                <p class="panel-subtitle">Trigger and resolve incidents in real time</p>
+              </div>
+            </div>
+
+            <form class="stack-form" id="incident-form">
+              <input type="text" name="title" placeholder="Incident title (e.g. Redis cache miss spike)" required minlength="3" maxlength="140" />
+              <div class="row-2">
+                <select name="severity" aria-label="Severity">
+                  <option value="warning">Warning</option>
+                  <option value="critical">Critical</option>
+                  <option value="info">Info</option>
+                </select>
+                <select name="service_id" id="incident-service-select" aria-label="Related service">
+                  <option value="">All / Platform-wide</option>
+                </select>
+              </div>
+              <input type="text" name="summary" placeholder="Short summary (optional)" maxlength="1000" />
+              <button class="btn btn-danger" type="submit">Trigger Incident</button>
+            </form>
+            <p class="form-feedback" id="incident-feedback" role="status"></p>
+
+            <ul class="incident-list" id="incidents-list"></ul>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Real-Time SSE Stream</h2>
+                <p class="panel-subtitle">Live telemetry events pushed from Tier 2</p>
+              </div>
+            </div>
+            <ul class="event-log" id="event-log"></ul>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,67 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-test-and-lint:
+    name: Backend Lint & API/SSE Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Syntax check (lint)
+        run: npm run lint
+
+      - name: Run unit and SSE integration tests
+        run: npm test
+
+  docker-validate-and-build:
+    name: Compose Validation & Container Builds
+    runs-on: ubuntu-latest
+    needs: backend-test-and-lint
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate compose.yaml
+        run: docker compose -f compose.yaml config --quiet
+
+      - name: Build Tier 1 and Tier 2 images
+        run: docker compose -f compose.yaml build
+
+      - name: Smoke test 3-tier stack
+        run: |
+          cp .env.example .env
+          docker compose -f compose.yaml up -d
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/readyz; then
+              echo "3-tier stack is ready"
+              docker compose -f compose.yaml down -v
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f compose.yaml logs
+          docker compose -f compose.yaml down -v
+          exit 1
