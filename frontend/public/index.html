@@ -19,6 +19,7 @@
         <span class="pill" id="sse-status">CONNECTING...</span>
         <span class="pill pill-muted" id="engine-badge">ENGINE: --</span>
         <span class="pill pill-muted" id="last-sync">SYNC: --:--:--</span>
+        <a class="btn btn-ghost" href="/api/report" download="pulseops-sla-report.json">Export Report</a>
         <button class="btn btn-ghost" id="theme-toggle" type="button">Light Mode</button>
       </div>
     </header>
@@ -72,27 +73,34 @@
           <div class="panel-header">
             <div>
               <h2>Live Service Matrix</h2>
-              <p class="panel-subtitle">Real-time probes streamed via Server-Sent Events</p>
+              <p class="panel-subtitle">Real HTTP/TCP probes, latency sparklines &amp; auto-incident alerting</p>
             </div>
-            <div class="filter-bar" role="group" aria-label="Filter by tier">
-              <button class="chip active" data-tier="all" type="button">All</button>
-              <button class="chip" data-tier="presentation" type="button">Presentation</button>
-              <button class="chip" data-tier="application" type="button">Application</button>
-              <button class="chip" data-tier="data" type="button">Data</button>
-              <button class="chip" data-tier="edge" type="button">Edge</button>
+            <div class="toolbar-right">
+              <input class="search-input" id="service-search" type="search" placeholder="Search services..." aria-label="Search services" />
+              <div class="filter-bar" role="group" aria-label="Filter by tier">
+                <button class="chip active" data-tier="all" type="button">All</button>
+                <button class="chip" data-tier="presentation" type="button">Presentation</button>
+                <button class="chip" data-tier="application" type="button">Application</button>
+                <button class="chip" data-tier="data" type="button">Data</button>
+                <button class="chip" data-tier="edge" type="button">Edge</button>
+              </div>
             </div>
           </div>
 
           <form class="inline-form" id="service-form">
-            <input type="text" name="name" placeholder="Service name (e.g. auth-api)" required maxlength="79" />
+            <input type="text" name="name" placeholder="Service name (e.g. github-status)" required maxlength="79" />
             <select name="tier" aria-label="Service tier">
               <option value="application">Application</option>
               <option value="presentation">Presentation</option>
               <option value="data">Data</option>
               <option value="edge">Edge</option>
             </select>
-            <input type="text" name="endpoint" placeholder="https://auth.internal/healthz" required maxlength="255" />
-            <input type="number" name="target_latency_ms" value="120" min="10" max="10000" title="Target Latency (ms)" />
+            <input type="text" name="endpoint" placeholder="https://api.github.com/zen" required maxlength="255" />
+            <select name="probe_mode" aria-label="Probe mode">
+              <option value="real">Real Probe</option>
+              <option value="simulated">Simulated</option>
+            </select>
+            <input type="number" name="target_latency_ms" value="150" min="10" max="10000" title="Target Latency (ms)" />
             <button class="btn btn-primary" type="submit">Register Service</button>
           </form>
           <p class="form-feedback" id="service-feedback" role="status"></p>
@@ -102,9 +110,10 @@
               <thead>
                 <tr>
                   <th>Service</th>
-                  <th>Tier</th>
+                  <th>Tier / Mode</th>
                   <th>Status</th>
                   <th>Latency / SLO</th>
+                  <th>Trend</th>
                   <th>Uptime</th>
                   <th>Actions</th>
                 </tr>
@@ -119,7 +128,7 @@
             <div class="panel-header">
               <div>
                 <h2>Incident Response</h2>
-                <p class="panel-subtitle">Trigger and resolve incidents in real time</p>
+                <p class="panel-subtitle">Auto-opens on outages &amp; auto-recovers when healthy</p>
               </div>
             </div>
 
@@ -155,6 +164,29 @@
         </div>
       </section>
     </main>
+
+    <dialog class="history-dialog" id="history-dialog">
+      <div class="dialog-header">
+        <div>
+          <h3 id="history-title">Probe History</h3>
+          <p class="panel-subtitle" id="history-subtitle">Last 25 recorded checks</p>
+        </div>
+        <button class="btn btn-sm" id="history-close" type="button">Close</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Status</th>
+              <th>Latency</th>
+              <th>HTTP / Note</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </dialog>
 
     <script src="/app.js" defer></script>
   </body>

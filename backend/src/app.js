@@ -11,10 +11,11 @@ const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 };
 
-function sendJson(res, status, payload) {
+function sendJson(res, status, payload, extraHeaders = {}) {
   res.writeHead(status, {
     ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
+    ...extraHeaders,
   });
   res.end(JSON.stringify(payload));
 }
@@ -70,6 +71,21 @@ function createWriteLimiter({ windowMs = 60000, maxWrites = 60 } = {}) {
 function parsePositiveId(segment) {
   const id = Number(segment);
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function emitAutoIncidentEvents(sse, result, snapshot) {
+  if (result.autoIncidentCreated) {
+    sse.broadcast('incident.created', {
+      incident: result.autoIncidentCreated,
+      snapshot,
+    });
+  }
+  for (const resolved of result.autoIncidentsResolved || []) {
+    sse.broadcast('incident.resolved', {
+      incident: resolved,
+      snapshot,
+    });
+  }
 }
 
 /**
@@ -135,9 +151,34 @@ export function createApp({
         });
       }
 
+      if (method === 'GET' && pathname === '/api/report') {
+        const snapshot = await store.getSnapshot();
+        return sendJson(
+          res,
+          200,
+          {
+            generatedAt: snapshot.timestamp,
+            reportVersion: '1.1',
+            ...snapshot,
+          },
+          {
+            'Content-Disposition': 'attachment; filename="pulseops-sla-report.json"',
+          }
+        );
+      }
+
       if (method === 'GET' && pathname === '/api/services') {
         const services = await store.listServices();
         return sendJson(res, 200, { services });
+      }
+
+      const historyMatch = pathname.match(/^\/api\/services\/([^/]+)\/history$/);
+      if (method === 'GET' && historyMatch) {
+        const id = parsePositiveId(historyMatch[1]);
+        if (!id) return sendJson(res, 400, { error: 'Invalid service ID.' });
+        const history = await store.getServiceHistory(id, 25);
+        if (!history) return sendJson(res, 404, { error: 'Service not found.' });
+        return sendJson(res, 200, history);
       }
 
       if (method === 'GET' && pathname === '/api/incidents') {
@@ -177,12 +218,17 @@ export function createApp({
         const parsed = validateProbeInput(body);
         if (parsed.error) return sendJson(res, 400, { error: parsed.error });
 
-        const updated = await store.recordProbe(id, parsed.value);
-        if (!updated) return sendJson(res, 404, { error: 'Service not found.' });
+        const result = await store.recordProbe(id, parsed.value);
+        if (!result) return sendJson(res, 404, { error: 'Service not found.' });
 
         const snapshot = await store.getSnapshot();
-        sse.broadcast('service.probed', { service: updated, snapshot });
-        return sendJson(res, 200, { service: updated });
+        sse.broadcast('service.probed', { service: result.service, snapshot });
+        emitAutoIncidentEvents(sse, result, snapshot);
+        return sendJson(res, 200, {
+          service: result.service,
+          autoIncidentCreated: result.autoIncidentCreated,
+          autoIncidentsResolved: result.autoIncidentsResolved,
+        });
       }
 
       const serviceMatch = pathname.match(/^\/api\/services\/([^/]+)$/);
@@ -252,6 +298,7 @@ export function createApp({
           snapshot: tick.snapshot,
           sseClients: sse.clientCount(),
         });
+        emitAutoIncidentEvents(sse, tick, tick.snapshot);
       } catch (err) {
         logger({
           timestamp: new Date().toISOString(),

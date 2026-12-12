@@ -4,7 +4,7 @@ import http from 'node:http';
 import { createApp } from '../src/app.js';
 import { createMemoryStore } from '../src/store.js';
 
-describe('PulseOps Tier 2 API & Real-Time SSE', () => {
+describe('PulseOps Tier 2 API & Real-Time Features', () => {
   let app;
   let baseUrl;
 
@@ -24,7 +24,7 @@ describe('PulseOps Tier 2 API & Real-Time SSE', () => {
     await app.shutdown();
   });
 
-  it('serves /healthz and /readyz with strict security headers', async () => {
+  it('serves /healthz, /readyz, and /api/report with security headers', async () => {
     const healthRes = await fetch(`${baseUrl}/healthz`);
     assert.equal(healthRes.status, 200);
     assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
@@ -37,68 +37,110 @@ describe('PulseOps Tier 2 API & Real-Time SSE', () => {
     const ready = await readyRes.json();
     assert.equal(ready.status, 'ready');
     assert.equal(ready.database.ok, true);
+
+    const reportRes = await fetch(`${baseUrl}/api/report`);
+    assert.equal(reportRes.status, 200);
+    assert.match(reportRes.headers.get('content-disposition'), /pulseops-sla-report\.json/);
+    const report = await reportRes.json();
+    assert.ok(Array.isArray(report.services));
   });
 
-  it('rejects invalid service payloads', async () => {
-    const res = await fetch(`${baseUrl}/api/services`, {
+  it('rejects invalid service payloads and metadata SSRF hosts', async () => {
+    const badRes = await fetch(`${baseUrl}/api/services`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'x', tier: 'invalid-tier', endpoint: 'ftp://bad' }),
     });
-    assert.equal(res.status, 400);
-    const body = await res.json();
-    assert.ok(body.error);
+    assert.equal(badRes.status, 400);
+
+    const ssrfRes = await fetch(`${baseUrl}/api/services`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'aws-metadata',
+        tier: 'edge',
+        endpoint: 'http://169.254.169.254/latest/meta-data/',
+        target_latency_ms: 100,
+      }),
+    });
+    assert.equal(ssrfRes.status, 400);
   });
 
-  it('creates, probes, and deletes a monitored service', async () => {
+  it('performs real HTTP probe and records latency history', async () => {
     const createRes = await fetch(`${baseUrl}/api/services`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'billing-worker',
+        name: 'self-real-probe',
         tier: 'application',
-        endpoint: 'http://billing-worker:4000/healthz',
-        target_latency_ms: 90,
+        endpoint: `${baseUrl}/healthz`,
+        probe_mode: 'real',
+        target_latency_ms: 500,
       }),
     });
     assert.equal(createRes.status, 201);
     const { service } = await createRes.json();
-    assert.equal(service.name, 'billing-worker');
 
     const probeRes = await fetch(`${baseUrl}/api/services/${service.id}/probe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ forceStatus: 'degraded' }),
+      body: '{}',
     });
     assert.equal(probeRes.status, 200);
     const probed = await probeRes.json();
-    assert.equal(probed.service.status, 'degraded');
+    assert.equal(probed.service.status, 'healthy');
+    assert.equal(probed.service.last_http_status, 200);
+    assert.ok(probed.service.recent_latencies.length >= 2);
+
+    const histRes = await fetch(`${baseUrl}/api/services/${service.id}/history`);
+    assert.equal(histRes.status, 200);
+    const hist = await histRes.json();
+    assert.ok(hist.checks.length >= 2);
+    assert.equal(hist.checks[0].http_status, 200);
 
     const delRes = await fetch(`${baseUrl}/api/services/${service.id}`, { method: 'DELETE' });
     assert.equal(delRes.status, 200);
   });
 
-  it('creates and resolves an incident', async () => {
-    const createRes = await fetch(`${baseUrl}/api/incidents`, {
+  it('auto-creates incident on outage and auto-resolves on recovery', async () => {
+    const createRes = await fetch(`${baseUrl}/api/services`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        title: 'API latency spike on canary',
-        severity: 'critical',
-        summary: 'P95 exceeded 300ms for 2 minutes.',
+        name: 'auto-heal-svc',
+        tier: 'application',
+        endpoint: 'http://worker.internal/healthz',
+        probe_mode: 'simulated',
+        target_latency_ms: 100,
       }),
     });
     assert.equal(createRes.status, 201);
-    const { incident } = await createRes.json();
-    assert.equal(incident.status, 'open');
+    const { service } = await createRes.json();
 
-    const resolveRes = await fetch(`${baseUrl}/api/incidents/${incident.id}/resolve`, {
-      method: 'PATCH',
+    const downRes = await fetch(`${baseUrl}/api/services/${service.id}/probe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ forceStatus: 'down' }),
     });
-    assert.equal(resolveRes.status, 200);
-    const resolved = await resolveRes.json();
-    assert.equal(resolved.incident.status, 'resolved');
-    assert.ok(resolved.incident.resolved_at);
+    assert.equal(downRes.status, 200);
+    const downData = await downRes.json();
+    assert.equal(downData.service.status, 'down');
+    assert.ok(downData.autoIncidentCreated);
+    assert.equal(downData.autoIncidentCreated.auto_created, true);
+    assert.equal(downData.autoIncidentCreated.status, 'open');
+
+    const healRes = await fetch(`${baseUrl}/api/services/${service.id}/probe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ forceStatus: 'healthy' }),
+    });
+    assert.equal(healRes.status, 200);
+    const healData = await healRes.json();
+    assert.equal(healData.service.status, 'healthy');
+    assert.equal(healData.autoIncidentsResolved.length, 1);
+    assert.equal(healData.autoIncidentsResolved[0].status, 'resolved');
+
+    await fetch(`${baseUrl}/api/services/${service.id}`, { method: 'DELETE' });
   });
 
   it('streams initial snapshot and real-time events over SSE', async () => {
@@ -128,6 +170,7 @@ describe('PulseOps Tier 2 API & Real-Time SSE', () => {
                 name: 'realtime-probe-test',
                 tier: 'edge',
                 endpoint: 'https://edge.internal/health',
+                probe_mode: 'simulated',
                 target_latency_ms: 50,
               }),
             });

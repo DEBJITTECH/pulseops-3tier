@@ -31,12 +31,12 @@ Here is the real PulseOps dashboard running live across all three tiers:
 
 | Area on Screen | What It Means for Any Viewer |
 | :--- | :--- |
-| **Top Bar (`LIVE · SSE`, `ENGINE: POSTGRES`)** | Confirms your browser has an active live feed (`LIVE · SSE`) and is backed by the real PostgreSQL database. Includes a **Light / Dark Mode** toggle. |
+| **Top Bar (`LIVE · SSE`, `ENGINE: POSTGRES`)** | Confirms your browser has an active live feed (`LIVE · SSE`) and is backed by the real PostgreSQL database. Includes **Export Report** (downloads a JSON SLA snapshot) and a **Light / Dark Mode** toggle. |
 | **3-Tier Health Strip** | Shows live status of all three layers working together: **Tier 1 (Nginx)** → **Tier 2 (Node.js)** → **Tier 3 (PostgreSQL ping time)**. |
 | **Top Summary Cards (KPIs)** | Instant snapshot: total services watched, Healthy / Degraded / Down counts, average response speed, overall uptime %, and open incidents. |
-| **Live Service Matrix** | Filter services by layer, add new services to monitor, click **Probe** to run an instant check, or **Remove** old ones. |
-| **Incident Response** | Log an outage or warning (e.g., *"Elevated latency on artifact cache mirror"*) and mark it **Resolved** in one click. |
-| **Real-Time SSE Stream** | A live ticker on the bottom right showing every automatic 5-second heartbeat and team action the moment it happens. |
+| **Live Service Matrix** | Search and filter services by layer, register **Real HTTP/TCP** or **Simulated** targets, view **inline latency trend sparklines**, click **Probe**, inspect **History** (last 25 checks), run **Fail Test / Recover**, or **Remove** services. |
+| **Incident Response** | Automatically opens a critical `AUTO` incident when a service goes down and auto-resolves it on recovery—plus manual incident logging and one-click resolution. |
+| **Real-Time SSE Stream** | A live ticker on the bottom right showing every automatic 5-second heartbeat, probe, and auto-alert the moment it happens. |
 
 ---
 
@@ -151,8 +151,10 @@ pulseops-3tier/
 | `GET` | `/readyz` | Tier 3 PostgreSQL readiness check & ping latency |
 | `GET` | `/api/stream` | Live Server-Sent Events stream (`snapshot`, `heartbeat`, `service.*`, `incident.*`) |
 | `GET` | `/api/overview` | Full dashboard snapshot & KPI summary |
-| `GET` | `/api/services` | List all monitored services |
-| `POST` | `/api/services` | Register a new service (`name`, `tier`, `endpoint`, `target_latency_ms`) |
+| `GET` | `/api/report` | Downloadable JSON SLA & incident audit report |
+| `GET` | `/api/services` | List all monitored services with recent latency trends |
+| `GET` | `/api/services/:id/history` | Last 25 recorded health checks for a service |
+| `POST` | `/api/services` | Register a new service (`name`, `tier`, `endpoint`, `probe_mode`, `target_latency_ms`) |
 | `POST` | `/api/services/:id/probe` | Trigger an immediate health probe |
 | `DELETE` | `/api/services/:id` | Remove a monitored service |
 | `GET` | `/api/incidents` | List open and resolved incidents |

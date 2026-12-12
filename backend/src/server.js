@@ -24,7 +24,9 @@ async function createConfiguredStore() {
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
   });
-  return createPostgresStore(pool);
+  const store = createPostgresStore(pool);
+  await store.ensureSchema();
+  return store;
 }
 
 const store = await createConfiguredStore();

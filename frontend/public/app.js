@@ -1,9 +1,12 @@
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 const state = {
   services: [],
   incidents: [],
   summary: null,
   engine: '--',
   activeTier: 'all',
+  searchQuery: '',
   events: [],
 };
 
@@ -20,6 +23,7 @@ const els = {
   kpiUptime: document.getElementById('kpi-uptime'),
   kpiIncidents: document.getElementById('kpi-incidents'),
   servicesBody: document.getElementById('services-body'),
+  serviceSearch: document.getElementById('service-search'),
   incidentsList: document.getElementById('incidents-list'),
   incidentServiceSelect: document.getElementById('incident-service-select'),
   eventLog: document.getElementById('event-log'),
@@ -28,6 +32,11 @@ const els = {
   incidentForm: document.getElementById('incident-form'),
   incidentFeedback: document.getElementById('incident-feedback'),
   themeToggle: document.getElementById('theme-toggle'),
+  historyDialog: document.getElementById('history-dialog'),
+  historyTitle: document.getElementById('history-title'),
+  historySubtitle: document.getElementById('history-subtitle'),
+  historyBody: document.getElementById('history-body'),
+  historyClose: document.getElementById('history-close'),
 };
 
 function formatTime(iso) {
@@ -44,6 +53,54 @@ function pushLog(type, message) {
   state.events.unshift({ type, message, time: formatTime() });
   if (state.events.length > 25) state.events.length = 25;
   renderEvents();
+}
+
+function buildSparkline(values, status) {
+  const pts = Array.isArray(values) && values.length ? values : [0];
+  const width = 92;
+  const height = 24;
+  const pad = 2;
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('class', 'sparkline');
+  svg.setAttribute('aria-label', `Latency trend: ${pts.join(', ')} ms`);
+
+  const max = Math.max(...pts, 10);
+  const min = Math.min(...pts, 0);
+  const span = Math.max(max - min, 1);
+
+  const coords = pts.map((v, idx) => {
+    const x = pts.length === 1 ? width / 2 : pad + (idx / (pts.length - 1)) * (width - pad * 2);
+    const y = height - pad - ((v - min) / span) * (height - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const strokeColor = status === 'down' ? '#ef4444' : status === 'degraded' ? '#f59e0b' : '#22c55e';
+
+  if (coords.length === 1) {
+    const circle = document.createElementNS(SVG_NS, 'circle');
+    const [cx, cy] = coords[0].split(',');
+    circle.setAttribute('cx', cx);
+    circle.setAttribute('cy', cy);
+    circle.setAttribute('r', '3');
+    circle.setAttribute('fill', strokeColor);
+    svg.appendChild(circle);
+    return svg;
+  }
+
+  const polyline = document.createElementNS(SVG_NS, 'polyline');
+  polyline.setAttribute('fill', 'none');
+  polyline.setAttribute('stroke', strokeColor);
+  polyline.setAttribute('stroke-width', '2');
+  polyline.setAttribute('stroke-linecap', 'round');
+  polyline.setAttribute('stroke-linejoin', 'round');
+  polyline.setAttribute('points', coords.join(' '));
+  svg.appendChild(polyline);
+
+  return svg;
 }
 
 function applySnapshot(snapshot) {
@@ -90,15 +147,18 @@ function renderServiceOptions() {
 
 function renderServices() {
   els.servicesBody.textContent = '';
-  const rows = state.activeTier === 'all'
-    ? state.services
-    : state.services.filter((s) => s.tier === state.activeTier);
+  const q = state.searchQuery.trim().toLowerCase();
+  const rows = state.services.filter((s) => {
+    const tierOk = state.activeTier === 'all' || s.tier === state.activeTier;
+    const queryOk = !q || s.name.toLowerCase().includes(q) || s.endpoint.toLowerCase().includes(q);
+    return tierOk && queryOk;
+  });
 
   if (!rows.length) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 6;
-    td.textContent = 'No services match this tier filter.';
+    td.colSpan = 7;
+    td.textContent = 'No services match this filter.';
     tr.appendChild(td);
     els.servicesBody.appendChild(tr);
     return;
@@ -112,20 +172,27 @@ function renderServices() {
     nameStrong.textContent = svc.name;
     const epSpan = document.createElement('span');
     epSpan.className = 'endpoint-sub';
-    epSpan.textContent = svc.endpoint;
+    epSpan.textContent = svc.last_error ? `${svc.endpoint} · ${svc.last_error}` : svc.endpoint;
     nameTd.append(nameStrong, epSpan);
 
     const tierTd = document.createElement('td');
     tierTd.textContent = svc.tier;
+    const modeTag = document.createElement('span');
+    modeTag.className = `mode-tag ${svc.probe_mode === 'simulated' ? 'sim' : ''}`.trim();
+    modeTag.textContent = svc.probe_mode === 'simulated' ? 'SIM' : 'REAL';
+    tierTd.appendChild(modeTag);
 
     const statusTd = document.createElement('td');
     const badge = document.createElement('span');
     badge.className = `status-badge status-${svc.status}`;
-    badge.textContent = svc.status;
+    badge.textContent = svc.last_http_status ? `${svc.status} (${svc.last_http_status})` : svc.status;
     statusTd.appendChild(badge);
 
     const latTd = document.createElement('td');
     latTd.textContent = `${svc.latency_ms}ms / ${svc.target_latency_ms}ms`;
+
+    const trendTd = document.createElement('td');
+    trendTd.appendChild(buildSparkline(svc.recent_latencies, svc.status));
 
     const upTd = document.createElement('td');
     upTd.textContent = `${Number(svc.uptime_pct).toFixed(2)}%`;
@@ -140,16 +207,30 @@ function renderServices() {
     probeBtn.textContent = 'Probe';
     probeBtn.addEventListener('click', () => triggerProbe(svc.id));
 
+    const histBtn = document.createElement('button');
+    histBtn.type = 'button';
+    histBtn.className = 'btn btn-sm';
+    histBtn.textContent = 'History';
+    histBtn.addEventListener('click', () => openHistory(svc.id));
+
+    const simDownBtn = document.createElement('button');
+    simDownBtn.type = 'button';
+    simDownBtn.className = 'btn btn-sm btn-warn-outline';
+    simDownBtn.textContent = svc.status === 'down' ? 'Recover' : 'Fail Test';
+    simDownBtn.addEventListener('click', () =>
+      triggerProbe(svc.id, svc.status === 'down' ? 'healthy' : 'down')
+    );
+
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn btn-sm';
     delBtn.textContent = 'Remove';
     delBtn.addEventListener('click', () => deleteService(svc.id, svc.name));
 
-    actions.append(probeBtn, delBtn);
+    actions.append(probeBtn, histBtn, simDownBtn, delBtn);
     actTd.appendChild(actions);
 
-    tr.append(nameTd, tierTd, statusTd, latTd, upTd, actTd);
+    tr.append(nameTd, tierTd, statusTd, latTd, trendTd, upTd, actTd);
     els.servicesBody.appendChild(tr);
   }
 }
@@ -171,14 +252,23 @@ function renderIncidents() {
     const top = document.createElement('div');
     top.className = 'incident-top';
 
+    const titleWrap = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = inc.title;
+    titleWrap.appendChild(title);
+
+    if (inc.auto_created) {
+      const autoPill = document.createElement('span');
+      autoPill.className = 'auto-pill';
+      autoPill.textContent = 'AUTO';
+      titleWrap.appendChild(autoPill);
+    }
 
     const badge = document.createElement('span');
     badge.className = `status-badge status-${inc.status === 'resolved' ? 'resolved' : inc.severity}`;
     badge.textContent = inc.status === 'resolved' ? 'resolved' : inc.severity;
 
-    top.append(title, badge);
+    top.append(titleWrap, badge);
     li.appendChild(top);
 
     const meta = document.createElement('div');
@@ -226,10 +316,57 @@ async function apiJson(url, options = {}) {
   return data;
 }
 
-async function triggerProbe(id) {
+async function triggerProbe(id, forceStatus) {
   try {
-    const { service } = await apiJson(`/api/services/${id}/probe`, { method: 'POST', body: '{}' });
+    const body = forceStatus ? JSON.stringify({ forceStatus }) : '{}';
+    const { service } = await apiJson(`/api/services/${id}/probe`, { method: 'POST', body });
     setFeedback(els.serviceFeedback, `Probed ${service.name}: ${service.status} (${service.latency_ms}ms)`, 'ok');
+  } catch (err) {
+    setFeedback(els.serviceFeedback, err.message, 'error');
+  }
+}
+
+async function openHistory(id) {
+  try {
+    const data = await apiJson(`/api/services/${id}/history`);
+    els.historyTitle.textContent = `Probe History · ${data.service.name}`;
+    els.historySubtitle.textContent = `${data.service.endpoint} (${data.service.probe_mode.toUpperCase()} mode)`;
+    els.historyBody.textContent = '';
+
+    if (!data.checks.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.textContent = 'No health checks recorded yet.';
+      tr.appendChild(td);
+      els.historyBody.appendChild(tr);
+    } else {
+      for (const chk of data.checks) {
+        const tr = document.createElement('tr');
+
+        const timeTd = document.createElement('td');
+        timeTd.textContent = formatTime(chk.checked_at);
+
+        const stTd = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = `status-badge status-${chk.status}`;
+        badge.textContent = chk.status;
+        stTd.appendChild(badge);
+
+        const latTd = document.createElement('td');
+        latTd.textContent = `${chk.latency_ms} ms`;
+
+        const noteTd = document.createElement('td');
+        noteTd.textContent = [chk.http_status ? `HTTP ${chk.http_status}` : '', chk.error_message]
+          .filter(Boolean)
+          .join(' · ') || 'OK';
+
+        tr.append(timeTd, stTd, latTd, noteTd);
+        els.historyBody.appendChild(tr);
+      }
+    }
+
+    els.historyDialog.showModal();
   } catch (err) {
     setFeedback(els.serviceFeedback, err.message, 'error');
   }
@@ -297,7 +434,7 @@ function connectSse() {
   stream.addEventListener('service.created', (ev) => {
     const data = JSON.parse(ev.data);
     applySnapshot(data.snapshot);
-    pushLog('service+', `${data.service.name} (${data.service.tier})`);
+    pushLog('service+', `${data.service.name} (${data.service.tier}, ${data.service.probe_mode})`);
   });
 
   stream.addEventListener('service.probed', (ev) => {
@@ -315,13 +452,15 @@ function connectSse() {
   stream.addEventListener('incident.created', (ev) => {
     const data = JSON.parse(ev.data);
     applySnapshot(data.snapshot);
-    pushLog('incident+', `[${data.incident.severity}] ${data.incident.title}`);
+    const prefix = data.incident.auto_created ? 'auto-alert' : 'incident+';
+    pushLog(prefix, `[${data.incident.severity}] ${data.incident.title}`);
   });
 
   stream.addEventListener('incident.resolved', (ev) => {
     const data = JSON.parse(ev.data);
     applySnapshot(data.snapshot);
-    pushLog('incident✓', `Resolved #${data.incident.id}: ${data.incident.title}`);
+    const prefix = data.incident.auto_created ? 'auto-heal' : 'incident✓';
+    pushLog(prefix, `Resolved #${data.incident.id}: ${data.incident.title}`);
   });
 }
 
@@ -334,6 +473,13 @@ document.querySelectorAll('.chip').forEach((btn) => {
   });
 });
 
+els.serviceSearch.addEventListener('input', (e) => {
+  state.searchQuery = e.target.value;
+  renderServices();
+});
+
+els.historyClose.addEventListener('click', () => els.historyDialog.close());
+
 els.serviceForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(els.serviceForm);
@@ -342,6 +488,7 @@ els.serviceForm.addEventListener('submit', async (e) => {
       name: fd.get('name'),
       tier: fd.get('tier'),
       endpoint: fd.get('endpoint'),
+      probe_mode: fd.get('probe_mode'),
       target_latency_ms: Number(fd.get('target_latency_ms')),
     };
     const { service } = await apiJson('/api/services', {
@@ -349,8 +496,8 @@ els.serviceForm.addEventListener('submit', async (e) => {
       body: JSON.stringify(payload),
     });
     els.serviceForm.reset();
-    els.serviceForm.elements.target_latency_ms.value = '120';
-    setFeedback(els.serviceFeedback, `Registered "${service.name}".`, 'ok');
+    els.serviceForm.elements.target_latency_ms.value = '150';
+    setFeedback(els.serviceFeedback, `Registered "${service.name}" (${service.probe_mode} mode).`, 'ok');
   } catch (err) {
     setFeedback(els.serviceFeedback, err.message, 'error');
   }

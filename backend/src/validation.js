@@ -1,6 +1,23 @@
 export const ALLOWED_TIERS = new Set(['presentation', 'application', 'data', 'edge']);
 export const ALLOWED_STATUSES = new Set(['healthy', 'degraded', 'down']);
 export const ALLOWED_SEVERITIES = new Set(['critical', 'warning', 'info']);
+export const ALLOWED_PROBE_MODES = new Set(['real', 'simulated']);
+
+const BLOCKED_HOSTS = new Set([
+  '169.254.169.254',
+  'metadata.google.internal',
+  'metadata.azure.com',
+]);
+
+function isBlockedMetadataHost(endpoint) {
+  try {
+    const parsed = new URL(endpoint);
+    const host = parsed.hostname.toLowerCase();
+    return BLOCKED_HOSTS.has(host) || host.startsWith('169.254.');
+  } catch {
+    return true;
+  }
+}
 
 /**
  * Validate and normalize payload for creating a monitored service.
@@ -13,6 +30,9 @@ export function validateServiceInput(body) {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const tier = typeof body.tier === 'string' ? body.tier.trim().toLowerCase() : '';
   const endpoint = typeof body.endpoint === 'string' ? body.endpoint.trim() : '';
+  const probeMode = typeof body.probe_mode === 'string'
+    ? body.probe_mode.trim().toLowerCase()
+    : 'real';
   const targetLatencyRaw = body.target_latency_ms ?? 150;
   const targetLatencyMs = Number(targetLatencyRaw);
 
@@ -22,8 +42,14 @@ export function validateServiceInput(body) {
   if (!ALLOWED_TIERS.has(tier)) {
     return { error: 'Tier must be one of: presentation, application, data, edge.' };
   }
+  if (!ALLOWED_PROBE_MODES.has(probeMode)) {
+    return { error: 'probe_mode must be one of: real, simulated.' };
+  }
   if (!endpoint || endpoint.length > 255 || !/^(https?|postgres|redis):\/\/\S+$/i.test(endpoint)) {
     return { error: 'Endpoint must be a valid http(s), postgres, or redis URI (max 255 chars).' };
+  }
+  if (isBlockedMetadataHost(endpoint)) {
+    return { error: 'Link-local and cloud metadata hosts are blocked for security.' };
   }
   if (!Number.isInteger(targetLatencyMs) || targetLatencyMs < 10 || targetLatencyMs > 10000) {
     return { error: 'target_latency_ms must be an integer between 10 and 10000.' };
@@ -34,6 +60,7 @@ export function validateServiceInput(body) {
       name,
       tier,
       endpoint,
+      probe_mode: probeMode,
       target_latency_ms: targetLatencyMs,
     },
   };
